@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>מחברת</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מחברת"><meta name="theme-color" content="#2f5fc4">
+<style>@font-face{font-family:Rubik;src:url(rubik-hebrew.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;src:url(rubik-latin.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F}</style>
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#2f5fc4,#14264f);--bar:light-dark(#fff,#1b2236);--ink:light-dark(#14213d,#eef2fb);--soft:light-dark(#e6edfb,#2c3757);--dim:light-dark(#526080,#aab6d3);--red:light-dark(#d62f3c,#ff7a82)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--desk);color:var(--ink);font:16px/1.4 Rubik,Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,input,select{font:inherit;color:inherit}
+button{height:44px;min-width:44px;padding:0 10px;border:0;border-radius:10px;background:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--soft)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+header{background:var(--bar);padding:6px 12px;display:grid;gap:4px;flex:none}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#name{flex:1 1 90px;height:44px;display:grid;grid-template-rows:26px 18px}
+#title{width:100%;height:26px;text-overflow:ellipsis;border:0;border-radius:10px;background:none;font-size:20px;font-weight:600;padding:0 8px;-webkit-user-select:text;user-select:text}
+#status{font-size:13px;line-height:18px;color:var(--dim);padding-inline:8px;white-space:nowrap;overflow:hidden}
+@media(max-width:815px){#home span,header .sep,#zin,#zout{display:none}header .row{gap:2px}header button{padding:0 6px}header [data-tool],#addimg{min-width:38px;width:38px;padding:0}header .sw,header .wd{min-width:33px;width:33px}#zfit{min-width:48px;padding:0;font-size:15px}.hint{font-size:13px}#num{min-width:36px!important}}
+#status.bad{color:var(--red);font-weight:500}
+.sep{width:1px;height:26px;background:var(--soft);margin-inline:4px}
+.sw i{width:24px;height:24px;border-radius:50%;box-shadow:0 0 0 1px #8886}
+.sw,.wd{padding:0}
+.wd i{border-radius:50%;background:currentColor}
+select{height:44px;border:0;border-radius:10px;background:var(--soft);padding:0 10px}
+#more{position:absolute;inset-inline-end:12px;top:56px;z-index:5;background:var(--bar);border-radius:14px;padding:8px;display:grid;box-shadow:0 10px 30px #0006;width:min(300px,calc(100% - 24px))}
+#more .pl{display:flex;align-items:center;justify-content:space-between;padding:0 10px 6px}
+#palette{position:absolute;top:108px;inset-inline-start:12px;z-index:5;background:var(--bar);border-radius:14px;padding:10px;box-shadow:0 10px 30px #0006;width:min(316px,calc(100% - 24px))}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}#grid i{width:32px;height:32px}
+#palette .row{justify-content:space-between}.own{display:flex;align-items:center;gap:8px;padding-inline-start:8px}#own{width:52px;height:40px;padding:2px;border:0;background:none}
+#more button{justify-content:flex-start}
+</style></head><body>
+<main id="shelf" hidden>
+ <div class="top"><h1>המחברות שלי</h1><button id="backup">גיבוי הכול</button><button id="import">פתיחת קובץ</button></div>
+ <p id="note" hidden>הדפדפן חוסם שמירה בתצוגה הזו. מה שתכתוב יימחק כשהדף ייסגר, אלא אם תייצא אותו.</p>
+ <div id="books"></div>
+</main>
+<header id="editor" hidden>
+ <div class="row">
+  <button id="home" aria-label="חזרה למחברות"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM15 3v18M9 8h3"/></svg><span>מחברות</span></button>
+  <div id="name"><input id="title" aria-label="שם המחברת" value="" maxlength="80" autocomplete="off"><span id="status" role="status">טוען…</span></div>
+  <button id="prev" aria-label="הדף הקודם"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button><span id="num"></span>
+  <button id="next" aria-label="הדף הבא"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button id="addpage">+ דף</button><span class="sep"></span>
+  <button id="undo" aria-label="ביטול"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3"/></svg></button>
+  <button id="redo" aria-label="ביצוע מחדש"><svg viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a5 5 0 0 0 0 10h3"/></svg></button>
+  <button id="menu" aria-expanded="false" aria-controls="more">קובץ</button>
+ </div>
+ <div class="row">
+  <button data-tool="pen" aria-label="עט"><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/></svg></button>
+  <button data-tool="marker" aria-label="מרקר"><svg viewBox="0 0 24 24"><path d="m8 13 7-9 5 4-7 9zM8 13l5 4-2 3H6l1-3zM4 22h10"/></svg></button>
+  <button data-tool="eraser" aria-label="מחק"><svg viewBox="0 0 24 24"><path d="m4 15 9-10 7 6-8 9H8zM9 9l7 7M12 20h8"/></svg></button>
+  <button data-tool="select" aria-label="בחירה והזזה"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 2.4 9 6s-4 6-9 6c-1.500 0-3-.2-4.200-.6M12 4c-5 0-9 2.400-9 6 0 2 1.200 3.600 3 4.600" stroke-dasharray="3 2.600"/><circle cx="7" cy="16" r="2"/><path d="M7 18c0 2-1 3-3 3"/></svg></button>
+  <button id="addimg" aria-label="הוספת תמונה"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.500"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></button>
+  <span class="sep"></span><span class="row" id="colors"></span>
+  <span class="sep"></span><span class="row" id="widths"></span>
+  <span class="sep"></span>
+  <button id="zout" aria-label="הקטנה">−</button><button id="zfit" aria-label="התאמה לרוחב">100%</button><button id="zin" aria-label="הגדלה">+</button>
+ </div>
+</header>
+<div id="palette" role="group" aria-label="בחירת צבע" hidden>
+ <div id="grid"></div>
+ <div class="row"><label class="own">צבע אחר<input id="own" type="color"></label><button id="reset">איפוס הצבעים</button></div>
+</div>
+<div id="more" hidden>
+ <label class="pl">נייר <select id="paper" aria-label="סוג נייר"><option value="lines">שורות</option><option value="grid">משבצות</option><option value="dots">נקודות</option><option value="blank">חלק</option></select></label>
+ <button id="finger" aria-pressed="true">כתיבה גם באצבע</button>
+ <button id="straight" aria-pressed="true">יישור קווים אוטומטי</button>
+ <button id="whole">המחק מוחק קו שלם</button>
+ <button id="pdf">ייצוא המחברת ל־PDF</button>
+ <button id="pdf1">ייצוא הדף הזה ל־PDF</button>
+ <button id="save">ייצוא קובץ מחברת</button>
+ <button id="clear" style="color:var(--red)">ניקוי הדף</button>
+ <button id="delpage" style="color:var(--red)">מחיקת הדף</button>
+</div>
+<style>
+#desk{flex:1;overflow:auto;overscroll-behavior:none;padding:16px;touch-action:none}
+#sheet{position:relative;margin:0 auto;aspect-ratio:1000/1414;background:#fff;box-shadow:0 6px 24px #0005;touch-action:none;cursor:crosshair}
+#sheet canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#num{font-size:15px;min-width:44px;text-align:center;white-space:nowrap}
+#shelf{flex:1;overflow:auto;padding:24px max(4vw,16px) 40px;color:#fff}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:24px}
+h1{font-size:34px;line-height:1.1;margin:0;flex:1 1 220px;font-weight:600}
+.top button{background:#ffffff26}
+#note{background:#fff;color:#a31420;border-radius:10px;padding:10px 14px}
+#books{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:26px 20px}
+.book{position:relative}
+.cover{width:100%;height:auto;aspect-ratio:3/4;padding:14% 18% 0 8%;border-radius:12px 5px 5px 12px;display:block;box-shadow:0 8px 20px #0005;background:linear-gradient(to left,#0004 0 11%,#fff3 11% 12%,#0000 12%) var(--c)}
+.cover b{display:block;background:#fff;color:#14213d;border-radius:4px;padding:10px 8px;font-size:17px;line-height:1.25;font-weight:600;min-height:64px;overflow-wrap:anywhere;border-bottom:3px solid #d62f3c;max-height:112px;overflow:hidden}
+.new .cover{background:none;border:2px dashed #ffffffb0;box-shadow:none;color:#fff;padding:0;border-radius:12px;font-size:17px}
+.meta{display:flex;align-items:center;font-size:14px;margin-top:4px}.meta span{flex:1}
+dialog{border:0;border-radius:18px;padding:22px;width:min(400px,calc(100% - 32px));background:var(--bar);color:var(--ink);box-shadow:0 20px 60px #0008}
+dialog::backdrop{background:#0b142c99}
+h2{font-size:22px;margin:0 0 14px}
+#form label,#lc{display:block;font-size:15px;margin:12px 0 4px;color:var(--dim)}
+#bname{width:100%;height:46px;border:1.5px solid var(--dim);border-radius:10px;background:none;padding:0 12px;-webkit-user-select:text;user-select:text}
+#bpaper{width:100%}
+#covers i{width:30px;height:30px;border-radius:8px}
+.end{justify-content:flex-end;margin-top:20px}#bdel{margin-inline-end:auto}
+.main{background:#1f4fd1;color:#fff;padding:0 20px}.danger{background:#c22431}
+#frame{position:absolute;border:1.5px dashed #1f4fd1;pointer-events:none}
+#frame.lock{border:2px solid #8a94a6}#frame.lock i,#frame:not(.crop) .e{display:none}
+#frame.crop{border:2px solid #1f4fd1}
+#frame i{position:absolute;width:16px;height:16px;margin:-8px;background:#fff;border:2.5px solid #1f4fd1;border-radius:50%}
+#frame i:nth-child(1){left:0;top:0}#frame i:nth-child(2){left:100%;top:0}#frame i:nth-child(3){left:0;top:100%}#frame i:nth-child(4){left:100%;top:100%}
+#frame i:nth-child(5){left:50%;top:0}#frame i:nth-child(6){left:50%;top:100%}#frame i:nth-child(7){left:0;top:50%}#frame i:nth-child(8){left:100%;top:50%}
+#frame .e{border-radius:5px}
+#selbar{position:fixed;z-index:4;display:flex;flex-wrap:wrap;background:#14213d;color:#fff;border-radius:12px;padding:2px 4px;box-shadow:0 6px 20px #0006;max-width:calc(100% - 16px)}
+.hint{font-size:14px;color:var(--dim);padding-inline:6px}
+#quick{position:fixed;z-index:6;width:276px;background:var(--bar);border-radius:18px;padding:10px;display:grid;gap:4px;box-shadow:0 10px 34px #0007}
+#qp{width:100%;background:var(--soft)}
+#quick .row{flex-wrap:nowrap;justify-content:space-between}
+#toast{position:fixed;bottom:20px;left:16px;right:16px;margin:auto;width:fit-content;max-width:420px;background:#14213d;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 4px 18px #0006;z-index:9}
+</style>
+<div id="desk" dir="ltr" hidden><div id="sheet" role="img" aria-label="דף לכתיבה"><canvas id="base"></canvas><canvas id="live"></canvas><div id="frame" hidden><i></i><i></i><i></i><i></i><i class="e"></i><i class="e"></i><i class="e"></i><i class="e"></i></div></div></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<dialog id="edit"><form method="dialog" id="form">
+ <h2 id="etitle">מחברת חדשה</h2>
+ <label for="bname">נושא</label><input id="bname" maxlength="80" autocomplete="off" placeholder="למשל: חוזק חומרים">
+ <span id="lc">צבע</span><div class="row" id="covers" role="group" aria-labelledby="lc"></div>
+ <div id="pp"><label for="bpaper">נייר</label><select id="bpaper"><option value="lines">שורות</option><option value="grid">משבצות</option><option value="dots">נקודות</option><option value="blank">חלק</option></select></div>
+ <div class="row end"><button type="button" id="bdel" style="color:var(--red)">מחיקת המחברת</button><button type="button" id="bno">ביטול</button><button type="submit" class="main" id="bok">יצירה</button></div>
+</form></dialog>
+<dialog id="ask"><p id="q"></p><div class="row end"><button id="no">ביטול</button><button id="yes" class="main danger">מחיקה</button></div></dialog>
+<input id="photo" type="file" accept="image/*" hidden>
+<div id="selbar" role="group" aria-label="פעולות על הבחירה" hidden></div>
+<div id="quick" role="group" aria-label="תפריט מהיר" hidden>
+ <div class="row"><button data-qt="pen" aria-label="עט"><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/></svg></button><button data-qt="marker" aria-label="מרקר"><svg viewBox="0 0 24 24"><path d="m8 13 7-9 5 4-7 9zM8 13l5 4-2 3H6l1-3zM4 22h10"/></svg></button><button data-qt="eraser" aria-label="מחק"><svg viewBox="0 0 24 24"><path d="m4 15 9-10 7 6-8 9H8zM9 9l7 7M12 20h8"/></svg></button><button data-qt="select" aria-label="בחירה והזזה"><svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 2.4 9 6s-4 6-9 6c-1.500 0-3-.2-4.200-.6M12 4c-5 0-9 2.400-9 6 0 2 1.200 3.600 3 4.600" stroke-dasharray="3 2.600"/><circle cx="7" cy="16" r="2"/><path d="M7 18c0 2-1 3-3 3"/></svg></button><button id="qundo" aria-label="ביטול"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3"/></svg></button><button id="qredo" aria-label="ביצוע מחדש"><svg viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a5 5 0 0 0 0 10h3"/></svg></button></div>
+ <div class="row" id="qc"></div>
+ <div class="row" id="qw"></div>
+ <button id="qp" hidden>הדבקה כאן</button>
+</div>
+<div id="toast" role="status" hidden></div>
+<script>
+/* standalone version: files go out through the system share sheet, or a normal download */
+window.claude={use:async n=>n!=='downloads'?null:{save:async({filename,data})=>{
+  const file=new File([data],filename,{type:data.type});
+  if(navigator.maxTouchPoints&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')throw e}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}}};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),W=1000,H=1414;
+const desk=$('desk'),sheet=$('sheet'),base=$('base').getContext('2d'),live=$('live').getContext('2d');
+const COLORS={pen:['#14213d','#1f4fd1','#d62f3c','#16803c'],marker:['#ffd500','#5fe08a','#ff8fc0','#6cc8ff']};
+const DEFAULTS=JSON.stringify(COLORS);
+try{const c=JSON.parse(localStorage.getItem('machberet-colors'));for(const t of['pen','marker'])if(c[t].length===4&&c[t].every(x=>/^#[0-9a-f]{6}$/.test(x)))COLORS[t]=c[t]}catch(e){}
+const PALETTE={
+  pen:['#000000','#14213d','#4a5568','#8a94a6','#6b3f1d','#a8652a','#7a1220','#d62f3c','#ff5a4f','#f07c12','#e0a100','#7a8b00','#16803c','#2fb35c','#0c7f7a','#17a8b8','#1f4fd1','#5b8def','#2a1f8f','#6b3fd1','#9b59e0','#b0248f','#e0408f','#ff8fb3'],
+  marker:['#ffd500','#ffee70','#ffb347','#ff8a65','#ff8fc0','#f7a8d8','#c9a0ff','#9fa8ff','#6cc8ff','#7fe3e0','#5fe08a','#c2e85a']};
+const WIDTHS={pen:[2,3.5,6],marker:[16,24,36],eraser:[5,12,26]};
+const pick={pen:{c:0,w:1},marker:{c:0,w:1},eraser:{w:1}};
+let tool='pen',paper='lines',strokes=[],undo=[],redo=[],zoom=1,k=1,finger=true,sawPen=false;
+
+/* ---------- drawing ---------- */
+const mid=(p,i)=>[(p[i*3-3]+p[i*3])/2,(p[i*3-2]+p[i*3+1])/2];
+const pw=(s,i)=>s.w*(.4+1.1*(s.p[i*3+2]+s.p[Math.max(0,i-1)*3+2])/2);
+function setup(c,s){c.strokeStyle=c.fillStyle=s.c;c.lineCap=c.lineJoin='round';c.globalAlpha=s.t==='marker'?.4:1}
+function penPart(c,s,from){
+  const p=s.p,n=p.length/3;setup(c,s);
+  if(from===0){c.beginPath();c.arc(p[0],p[1],pw(s,0)/2,0,7);c.fill()}
+  for(let i=Math.max(1,from);i<n;i++){
+    const a=i>1?mid(p,i-1):[p[0],p[1]],b=mid(p,i);
+    c.lineWidth=pw(s,i);c.beginPath();c.moveTo(...a);c.quadraticCurveTo(p[i*3-3],p[i*3-2],...b);c.stroke();
+  }
+}
+function penEnd(c,s){const p=s.p,n=p.length/3;if(n<2)return;setup(c,s);c.lineWidth=pw(s,n-1);c.beginPath();c.moveTo(...mid(p,n-1));c.lineTo(p[n*3-3],p[n*3-2]);c.stroke()}
+function markerAll(c,s){
+  const p=s.p,n=p.length/3;setup(c,s);c.lineWidth=s.w;c.beginPath();c.moveTo(p[0],p[1]);
+  for(let i=1;i<n;i++)c.quadraticCurveTo(p[i*3-3],p[i*3-2],...mid(p,i));
+  c.lineTo(p[n*3-3]+.01,p[n*3-2]);c.stroke();
+}
+/* images: a page item {t:'img',src,x,y,w,h,crop:[x,y,w,h as parts of the picture],lock}; the JPEG itself is stored once under 'img-'+src */
+const pics=new Map();let hide=null;
+function drawImg(c,s,r=[s.x,s.y,s.w,s.h],crop=s.crop){
+  const p=pics.get(s.src);if(!p){c.fillStyle='#e6e9f0';c.fillRect(...r);return}
+  const W0=p.img.naturalWidth,H0=p.img.naturalHeight;c.drawImage(p.img,crop[0]*W0,crop[1]*H0,crop[2]*W0,crop[3]*H0,...r);
+}
+function loadPic(id){
+  if(pics.has(id))return Promise.resolve();
+  return get('img-'+id).then(d=>{if(!d)return;const img=new Image();img.src=d.data;return img.decode().then(()=>{pics.set(id,{img,data:d.data})})}).catch(()=>{});
+}
+const loadPics=items=>Promise.all([...new Set(items.filter(s=>s.t==='img').map(s=>s.src))].map(loadPic));
+function drawStroke(c,s){if(s.t==='img'){c.globalAlpha=1;return drawImg(c,s)}if(s.t==='marker')markerAll(c,s);else{penPart(c,s,0);penEnd(c,s)}}
+function paperLines(paper){
+  const o=[];
+  if(paper==='lines'){for(let y=130;y<H-30;y+=38)o.push([0,y,W,y]);}
+  if(paper==='grid'){for(let y=25;y<H;y+=25)o.push([0,y,W,y]);for(let x=25;x<W;x+=25)o.push([x,0,x,H]);}
+  return o;
+}
+const boxes=new WeakMap();
+function box(s){
+  if(s.t==='img')return[s.x,s.y,s.x+s.w,s.y+s.h];
+  let b=boxes.get(s);if(b)return b;const p=s.p;b=[1e9,1e9,-1e9,-1e9];
+  for(let i=0;i<p.length;i+=3){b[0]=Math.min(b[0],p[i]);b[1]=Math.min(b[1],p[i+1]);b[2]=Math.max(b[2],p[i]);b[3]=Math.max(b[3],p[i+1])}
+  b=[b[0]-s.w,b[1]-s.w,b[2]+s.w,b[3]+s.w];boxes.set(s,b);return b;
+}
+const hits=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+function redraw(area){
+  const c=base;c.save();c.setTransform(k,0,0,k,0,0);
+  if(area){area=[Math.floor(area[0]*k)/k,Math.floor(area[1]*k)/k,Math.ceil(area[2]*k)/k,Math.ceil(area[3]*k)/k];c.beginPath();c.rect(area[0],area[1],area[2]-area[0],area[3]-area[1]);c.clip()}
+c.globalAlpha=1;c.fillStyle='#fff';c.fillRect(0,0,W,H);
+  c.strokeStyle='#b9cdf0';c.lineWidth=1;c.beginPath();for(const l of paperLines(paper)){c.moveTo(l[0],l[1]);c.lineTo(l[2],l[3])}c.stroke();
+  if(paper==='lines'){c.strokeStyle='#ee9aa1';c.lineWidth=1.5;c.beginPath();c.moveTo(910,0);c.lineTo(910,H);c.stroke()}
+  if(paper==='dots'){c.fillStyle='#9fb4dc';for(let y=25;y<H;y+=25)for(let x=25;x<W;x+=25)c.fillRect(x-1,y-1,2,2)}
+  for(const pass of[0,1])for(const s of strokes)if((s.t==='img')===!pass&&!(hide&&hide.has(s))&&(!area||hits(box(s),area)))drawStroke(c,s);
+  c.restore();c.setTransform(k,0,0,k,0,0);
+}
+let late=0;
+function wipeLater(){late=requestAnimationFrame(()=>{late=requestAnimationFrame(()=>{late=0;wipe()})})}
+function wipe(){if(late){cancelAnimationFrame(late);late=0}live.setTransform(k,0,0,k,0,0);live.clearRect(0,0,W,H)}
+const fit=()=>Math.min(desk.clientWidth-32,900);
+function size(){sheet.style.width=fit()*zoom+'px';$('zfit').textContent=Math.round(zoom*100)+'%'}
+function layout(){
+  if(!desk.clientWidth)return;
+  size();const px=Math.round(Math.min(sheet.clientWidth*(devicePixelRatio||1),2600));k=px/W;
+  for(const c of[$('base'),$('live')]){c.width=px;c.height=Math.round(H*k)}
+  redraw();if(crop)paintCrop();placeBar();
+}
+function zoomTo(z,x,y,done=true){
+  z=Math.min(4,Math.max(.5,z));const r=sheet.getBoundingClientRect(),fx=(x-r.left)/r.width,fy=(y-r.top)/r.height;
+  zoom=z;size();const q=sheet.getBoundingClientRect();
+  desk.scrollLeft+=q.left+fx*q.width-x;desk.scrollTop+=q.top+fy*q.height-y;if(done)layout();else placeBar();
+}
+
+/* ---------- history ---------- */
+function commit(next){undo.push(strokes);if(undo.length>200)undo.shift();redo=[];strokes=next;changed()}
+function buttons(){$('qundo').disabled=!undo.length;$('qredo').disabled=!redo.length;$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
+function changed(){buttons();queueSave()}
+function step(a,b){if(cur||!ready||!a.length)return;deselect();b.push(strokes);strokes=a.pop();redraw();changed()}
+
+/* ---------- input ---------- */
+let cur=null,rect,drawn=0,raf=0,erased=null,last=null;
+const touches=new Map();let pinch=null,tap=null,lastTap=null,press=0,pressed=false,rest=null,penAt=0,back='pen';
+/* a finger resting on the page opens the quick menu beside it; never during or just after pen work, or for a palm */
+function dropPress(){clearTimeout(press);press=0}
+function openQuick(x,y){
+  press=0;if(cur&&cur.type==='touch')finish(false);if(cur||pinch||touches.size!==1||!ready)return;
+  closeMenu();tap=lastTap=null;pressed=true;quickAt=[x,y];$('qp').hidden=!clip;const m=$('quick'),d=desk.getBoundingClientRect();m.hidden=false;
+  const w=m.offsetWidth,h=m.offsetHeight,top=y-h-28;
+  m.style.left=Math.max(d.left+8,Math.min(d.right-w-8,x-w/2))+'px';
+  m.style.top=(top>=d.top+4?top:Math.min(innerHeight-h-8,y+34))+'px';
+}
+function flip(){closeMenu();if(tool==='eraser')tool=back;else{back=tool;tool='eraser'}tools();toast({eraser:'מחק',pen:'עט',marker:'מרקר',select:'בחירה'}[tool])}
+const pt=e=>[Math.round((e.clientX-rect.left)/rect.width*W*10)/10,Math.round((e.clientY-rect.top)/rect.height*H*10)/10];
+function begin(e){
+  if(!ready)return;
+  if(late)wipe();rect=sheet.getBoundingClientRect();cur={id:e.pointerId,type:e.pointerType};
+  if(crop||tool==='select')return beginSel(pt(e));
+  if(tool==='eraser'){erased=strokes;last=pt(e);eraseAt(last,last)}
+  else{const a=pick[tool];cur.s={t:tool,c:COLORS[tool][a.c],w:WIDTHS[tool][a.w],p:[]};drawn=0;add(e)}
+}
+/* straight lines: a long, nearly straight stroke snaps on lift; holding still at the end snaps any stroke */
+let straight=true,hold=0,anchor=null;try{straight=localStorage.getItem('machberet-straight')!=='0'}catch(e){}
+function lineOf(p,tol,min){
+  const n=p.length,ax=p[0],ay=p[1],bx=p[n-3],by=p[n-2],L=Math.hypot(bx-ax,by-ay);if(L<min)return null;
+  let far=0,q=0;for(let i=0;i<n;i+=3){q+=p[i+2];const u=((p[i]-ax)*(bx-ax)+(p[i+1]-ay)*(by-ay))/L;if(u<far-Math.max(12,L*.06))return null;far=Math.max(far,u);if(segD(p[i],p[i+1],ax,ay,bx,by)>Math.max(6,tol*L))return null}
+  return snap(ax,ay,bx,by,Math.round(q/(n/3)*100)/100);
+}
+function snap(ax,ay,bx,by,q){
+  const t=Math.tan(2.5*Math.PI/180),dx=Math.abs(bx-ax),dy=Math.abs(by-ay);
+  if(dy<dx*t)by=ay;else if(dx<dy*t)bx=ax;return[ax,ay,q,bx,by,q];
+}
+function holdCheck(){hold=0;if(!cur||!cur.s||cur.line)return;const l=lineOf(cur.s.p,.14,40);if(l){cur.line=true;cur.s.p=l;paint()}}
+function add(e){
+  const [x,y]=pt(e),p=cur.s.p,n=p.length;
+  if(cur.line){cur.s.p=snap(p[0],p[1],x,y,p[2]);if(!raf)raf=requestAnimationFrame(paint);return}
+  if(straight&&(!n||Math.hypot(x-anchor[0],y-anchor[1])>10)){anchor=[x,y];clearTimeout(hold);hold=setTimeout(holdCheck,450)}
+  if(n&&Math.hypot(x-p[n-3],y-p[n-2])<.6)return;
+  let q=e.pointerType==='pen'&&e.pressure?e.pressure:.5;if(n)q=p[n-1]*.6+q*.4;
+  p.push(x,y,Math.round(q*100)/100);if(!raf)raf=requestAnimationFrame(paint);
+}
+function paint(){
+  raf=0;if(!cur)return;if(cur.mode)return paintSel();if(!cur.s)return eraserPaint();live.setTransform(k,0,0,k,0,0);
+  if(cur.line){wipe();drawStroke(live,cur.s)}else if(cur.s.t==='marker'){wipe();markerAll(live,cur.s)}else{penPart(live,cur.s,drawn);drawn=cur.s.p.length/3}
+}
+function segD(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l)):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+/* the eraser cuts strokes where it passes; in whole mode it removes any stroke it touches */
+let whole=false,dirty=null;try{whole=localStorage.getItem('machberet-whole')==='1'}catch(e){}
+function cut(s,a,b,r){
+  const p=s.p,n=p.length/3,R=q=>r+(s.t==='marker'?s.w:s.w*(.4+1.1*q))/2;
+  const inside=v=>segD(v[0],v[1],a[0],a[1],b[0],b[1])<R(v[2]);
+  let prev=[p[0],p[1],p[2]],was=inside(prev),part=was?null:[...prev],touched=was;const out=[];
+  const close=()=>{if(part){let l=0;for(let i=3;i<part.length;i+=3)l+=Math.hypot(part[i]-part[i-3],part[i+1]-part[i-2]);if(l>1||(n===1&&!touched))out.push(part)}part=null};
+  for(let i=1;i<n;i++){
+    const A=prev,B=[p[i*3],p[i*3+1],p[i*3+2]],at=t=>[0,1,2].map(j=>A[j]+(B[j]-A[j])*t);
+    const m=Math.max(1,Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/2));
+    for(let j=1;j<=m;j++){
+      const now=inside(at(j/m));
+      if(now!==was){
+        let lo=(j-1)/m,hi=j/m;for(let z=0;z<6;z++){const h=(lo+hi)/2;if(inside(at(h))===was)lo=h;else hi=h}
+        const e=at(was?hi:lo).map((v,x)=>Math.round(v*(x<2?10:100))/(x<2?10:100));touched=true;
+        if(now){part.push(...e);close()}else part=e;
+        was=now}
+    }
+    if(!was)part.push(...B);prev=B;
+  }
+  if(!touched)return null;close();return out.map(q=>({...s,p:q}));
+}
+function eraseAt(a,b){
+  const r=WIDTHS.eraser[pick.eraser.w],z=[Math.min(a[0],b[0])-r,Math.min(a[1],b[1])-r,Math.max(a[0],b[0])+r,Math.max(a[1],b[1])+r];
+  const next=[];let hit=false;
+  for(const s of strokes){
+    const c=s.t!=='img'&&hits(box(s),z)?cut(s,a,b,r):null;if(!c){next.push(s);continue}
+    hit=true;if(!whole)next.push(...c);
+    const d=box(s);dirty=dirty?[Math.min(dirty[0],d[0]),Math.min(dirty[1],d[1]),Math.max(dirty[2],d[2]),Math.max(dirty[3],d[3])]:d;
+  }
+  if(hit)strokes=next;if(!raf)raf=requestAnimationFrame(paint);
+}
+function eraserPaint(){
+  if(dirty){redraw(dirty);dirty=null}wipe();
+  live.globalAlpha=1;live.lineWidth=1.5;live.strokeStyle='#526080';live.beginPath();live.arc(last[0],last[1],WIDTHS.eraser[pick.eraser.w],0,7);live.stroke();
+}
+function finish(keep){
+  if(!cur)return;const s=cur.s,line=cur.line,c0=cur;cur=null;clearTimeout(hold);cancelAnimationFrame(raf);raf=0;
+  if(c0.mode)return endSel(c0,keep);
+  if(s){if(!keep||s.t==='marker'||line)wipe();else wipeLater();if(keep){
+    const before=strokes,l=straight&&!line?lineOf(s.p,.06,140):null;commit([...before,s]);
+    if(l){wipe();commit([...before,{...s,p:l}]);redraw()}else{base.setTransform(k,0,0,k,0,0);drawStroke(base,s)}}}
+  else wipe();
+  if(!s&&dirty){redraw(dirty);dirty=null}
+  if(!s&&erased!==strokes){const n=strokes;strokes=erased;if(keep)commit(n);else redraw()}
+}
+function setFinger(v){finger=v;try{localStorage.setItem('machberet-finger',v?'1':'0')}catch(e){}$('finger').setAttribute('aria-pressed',v)}
+desk.addEventListener('pointerdown',e=>{
+  closeMenu();if(document.activeElement===$('title'))$('title').blur();
+  const on=sheet.contains(e.target);
+  if(e.pointerType==='pen'){
+    penAt=e.timeStamp;tap=lastTap=null;dropPress();pressed=false;
+    if(!sawPen){sawPen=true;setFinger(false);toast('העט כותב והאצבע גוללת. נקישה כפולה באצבע: מחק וחזרה. לחיצה ארוכה: תפריט מהיר')}
+    touches.clear();pinch=null;if(cur)finish(false);
+    if(on){desk.setPointerCapture(e.pointerId);begin(e)}e.preventDefault();return}
+  if(e.pointerType==='touch'){
+    if(cur&&cur.type==='pen')return;
+    if(e.isPrimary){touches.clear();pinch=null;pressed=false}
+    touches.set(e.pointerId,[e.clientX,e.clientY]);desk.setPointerCapture(e.pointerId);
+    tap=touches.size===1&&!finger&&on&&e.timeStamp-penAt>400?{id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp}:null;
+    dropPress();if(touches.size===1&&on&&e.timeStamp-penAt>400&&Math.max(e.width||0,e.height||0)<140){rest=[e.clientX,e.clientY];press=setTimeout(openQuick,450,...rest)}
+    if(touches.size===2){if(cur)finish(false);pinch=gauge()}
+    else if(touches.size===1&&on&&(finger||onSel(e)))begin(e);
+    return}
+  if(e.button===0&&on){desk.setPointerCapture(e.pointerId);begin(e)}
+});
+function gauge(){const [a,b]=[...touches.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:zoom}}
+desk.addEventListener('pointermove',e=>{
+  if(press&&touches.has(e.pointerId)&&Math.hypot(e.clientX-rest[0],e.clientY-rest[1])>=16)dropPress();
+  if(cur&&cur.id===e.pointerId){
+    const l=e.getCoalescedEvents?e.getCoalescedEvents():[];
+    for(const v of l.length?l:[e]){if(cur.mode)moveSel(pt(v));else if(cur.s)add(v);else{const p=pt(v);eraseAt(last,p);last=p}}
+    return}
+  const o=touches.get(e.pointerId);if(!o||pressed)return;
+  if(press)return;
+  touches.set(e.pointerId,[e.clientX,e.clientY]);
+  if(touches.size===1&&!pinch){desk.scrollLeft-=e.clientX-o[0];desk.scrollTop-=e.clientY-o[1]}
+  else if(touches.size===2&&pinch){const g=gauge();desk.scrollLeft-=g.x-pinch.x;desk.scrollTop-=g.y-pinch.y;zoomTo(pinch.z*g.d/pinch.d,g.x,g.y,false);pinch.x=g.x;pinch.y=g.y}
+});
+function up(e){
+  if(e.pointerType==='pen')penAt=e.timeStamp;
+  if(tap&&tap.id===e.pointerId){
+    const n=tap,near=(a,x,y,d)=>Math.hypot(a.x-x,a.y-y)<d;tap=null;
+    if(e.type!=='pointerup'||e.timeStamp-n.t>250||!near(n,e.clientX,e.clientY,12))lastTap=null;
+    else if(tool==='select'||crop){lastTap=null;if(!cur&&!crop){rect=sheet.getBoundingClientRect();pickAt(pt(e))}}
+    else if(lastTap&&n.t-lastTap.t<400&&near(lastTap,n.x,n.y,45)){lastTap=null;flip()}
+    else lastTap=n;
+  }
+  if(cur&&cur.id===e.pointerId)finish(e.type==='pointerup'||cur.type==='pen');
+  dropPress();touches.delete(e.pointerId);if(!touches.size)pressed=false;if(pinch&&!touches.size){pinch=null;layout()}
+}
+desk.addEventListener('pointerup',up);desk.addEventListener('pointercancel',up);
+for(const t of['touchstart','touchmove'])desk.addEventListener(t,e=>e.cancelable&&e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>{if(desk.contains(e.target))e.preventDefault()});
+
+/* ---------- selecting, moving, resizing, copying ---------- */
+let sel=null,crop=null,clip=null,quickAt=null;
+const unit=px=>px/rect.width*W,locked=()=>sel&&sel.length===1&&sel[0].lock;
+const union=l=>l.map(box).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
+/* one move: scale by f around (ox,oy), then shift by (dx,dy) */
+function moved(s,m){
+  const n=v=>Math.round(v*100)/100,X=x=>n(m.ox+(x-m.ox)*m.f+m.dx),Y=y=>n(m.oy+(y-m.oy)*m.f+m.dy);
+  if(s.t==='img')return{...s,x:X(s.x),y:Y(s.y),w:n(s.w*m.f),h:n(s.h*m.f)};
+  return{...s,w:Math.max(.05,Math.round(s.w*m.f*1000)/1000),p:s.p.map((v,i)=>i%3===0?X(v):i%3===1?Y(v):v)};
+}
+function setFrame(b){const f=$('frame').style;f.left=b[0]/W*100+'%';f.top=b[1]/H*100+'%';f.width=(b[2]-b[0])/W*100+'%';f.height=(b[3]-b[1])/H*100+'%'}
+function showSel(){
+  const on=!!(sel||crop);$('frame').hidden=$('selbar').hidden=!on;if(!on)return;
+  $('frame').className=crop?'crop':locked()?'lock':'';
+  if(crop)setFrame([crop.r[0],crop.r[1],crop.r[0]+crop.r[2],crop.r[1]+crop.r[3]]);else setFrame(union(sel));
+  const one=sel&&sel.length===1&&sel[0].t==='img',l=crop?[['cropok','סיום חיתוך'],['cropall','תמונה מלאה'],['cropno','ביטול']]:locked()?[['unlock','פתיחת הנעילה'],['copy','העתקה']]:[['copy','העתקה'],...(one?[['crop','חיתוך'],['lock','נעילה']]:[]),['del','מחיקה']];
+  $('selbar').innerHTML=l.map(([a,t])=>`<button data-a="${a}">${t}</button>`).join('');placeBar();
+}
+function placeBar(){
+  const b=$('selbar');if(b.hidden)return;const f=$('frame').getBoundingClientRect(),d=desk.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;
+  b.style.left=Math.max(d.left+8,Math.min(d.right-w-8,f.left+f.width/2-w/2))+'px';
+  b.style.top=Math.max(d.top+6,Math.min(d.bottom-h-8,f.top-h-18>d.top+4?f.top-h-18:f.bottom+18))+'px';
+}
+desk.addEventListener('scroll',placeBar);
+function deselect(){
+  if(!sel&&!crop)return;const c=crop;sel=crop=hide=null;showSel();if(c){wipe();redraw()}
+}
+function choose(l){sel=l.length?l:null;showSel()}
+function corner(q){
+  if(!sel||locked())return null;const b=union(sel),t=unit(26),inside=q[0]>b[0]&&q[0]<b[2]&&q[1]>b[1]&&q[1]<b[3],small=Math.min(b[2]-b[0],b[3]-b[1])<t*2.5;
+  if(!(inside&&small))for(const [x,y,a,c] of[[b[0],b[1],b[2],b[3]],[b[2],b[1],b[0],b[3]],[b[0],b[3],b[2],b[1]],[b[2],b[3],b[0],b[1]]])if(Math.hypot(q[0]-x,q[1]-y)<t)return{x,y,ox:a,oy:c};
+  return inside?'in':null;
+}
+function cropSide(q){
+  const [x,y,w,h]=crop.r,t=unit(24);if(q[0]<x-t||q[0]>x+w+t||q[1]<y-t||q[1]>y+h+t)return'';
+  const near=(v,a,z)=>Math.abs(v-a)<Math.min(t,z/3)||(v<a&&a-v<t),far=(v,a,z)=>Math.abs(v-a)<Math.min(t,z/3)||(v>a&&v-a<t);
+  return(near(q[0],x,w)?'l':far(q[0],x+w,w)?'r':'')+(near(q[1],y,h)?'t':far(q[1],y+h,h)?'b':'')||'m';
+}
+function onSel(e){if(tool!=='select'&&!crop)return false;rect=sheet.getBoundingClientRect();const q=pt(e);return crop?!!cropSide(q):!!corner(q)}
+function beginSel(q){
+  cur.q=q;
+  if(crop){cur.mode='crop';cur.side=cropSide(q);cur.r=[...crop.r];return}
+  const c=corner(q);
+  if(c){cur.mode=c==='in'?'move':'scale';cur.c=c;cur.b=union(sel);cur.m=null;return}
+  deselect();cur.mode='lasso';cur.path=[q];
+}
+function moveSel(q){
+  const c=cur;
+  if(c.mode==='lasso')c.path.push(q);
+  else if(c.mode==='crop'){
+    const dx=q[0]-c.q[0],dy=q[1]-c.q[1],F=crop.full,min=24;let [x,y,w,h]=c.r,x2=x+w,y2=y+h;const lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+    if(c.side==='m'){x=lim(x+dx,F[0],F[0]+F[2]-w);y=lim(y+dy,F[1],F[1]+F[3]-h);x2=x+w;y2=y+h}
+    if(c.side.includes('l'))x=lim(x+dx,F[0],x2-min);if(c.side.includes('r'))x2=lim(x2+dx,x+min,F[0]+F[2]);
+    if(c.side.includes('t'))y=lim(y+dy,F[1],y2-min);if(c.side.includes('b'))y2=lim(y2+dy,y+min,F[1]+F[3]);
+    crop.r=[x,y,x2-x,y2-y];
+  }else{
+    if(!c.m&&Math.hypot(q[0]-c.q[0],q[1]-c.q[1])<3)return;
+    if(!c.m){hide=new Set(sel);redraw();$('selbar').hidden=true}
+    const b=c.b;
+    if(c.mode==='move'){const mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2;c.m={f:1,ox:0,oy:0,dx:Math.max(0,Math.min(W,mx+q[0]-c.q[0]))-mx,dy:Math.max(0,Math.min(H,my+q[1]-c.q[1]))-my}}
+    else{const k0=c.c,vx=k0.x-k0.ox,vy=k0.y-k0.oy,L=vx*vx+vy*vy,px=k0.x+q[0]-c.q[0]-k0.ox,py=k0.y+q[1]-c.q[1]-k0.oy,big=Math.max(b[2]-b[0],b[3]-b[1]);
+      c.m={f:Math.max(14/big,Math.min(2400/big,(px*vx+py*vy)/L)),ox:k0.ox,oy:k0.oy,dx:0,dy:0}}
+  }
+  if(!raf)raf=requestAnimationFrame(paint);
+}
+function paintSel(){
+  const c=cur;
+  if(c.mode==='crop')return paintCrop();
+  wipe();
+  if(c.mode==='lasso'){live.globalAlpha=1;live.strokeStyle='#1f4fd1';live.lineWidth=2/k*(devicePixelRatio||1);live.setLineDash([9,7]);live.beginPath();c.path.forEach((p,i)=>i?live.lineTo(...p):live.moveTo(...p));live.stroke();live.setLineDash([]);return}
+  const m=c.m;if(!m)return;
+  live.setTransform(k*m.f,0,0,k*m.f,k*(m.ox-m.ox*m.f+m.dx),k*(m.oy-m.oy*m.f+m.dy));
+  for(const pass of[0,1])for(const s of sel)if((s.t==='img')===!pass)drawStroke(live,s);
+  const X=x=>m.ox+(x-m.ox)*m.f+m.dx,Y=y=>m.oy+(y-m.oy)*m.f+m.dy;setFrame([X(c.b[0]),Y(c.b[1]),X(c.b[2]),Y(c.b[3])]);
+}
+function swap(list){const m=new Map(sel.map((s,i)=>[s,list[i]]));commit(strokes.map(s=>m.get(s)||s));sel=list}
+function endSel(c,keep){
+  if(c.mode==='crop'){if(!keep)crop.r=c.r;return paintCrop()}
+  if(c.mode==='lasso'){wipe();if(keep)lasso(c.path);return}
+  if(!c.m)return;
+  if(keep)swap(sel.map(s=>moved(s,c.m)));hide=null;redraw();wipe();showSel();
+}
+function pickAt(q){
+  const t=unit(16);let hit=null;
+  for(let i=strokes.length-1;i>=0&&!hit;i--){const s=strokes[i],p=s.p;if(s.t==='img')continue;for(let j=0;j<p.length;j+=3){const u=Math.max(0,j-3);if(segD(q[0],q[1],p[u],p[u+1],p[j],p[j+1])<t+s.w/2){hit=s;break}}}
+  for(let i=strokes.length-1;i>=0&&!hit;i--){const s=strokes[i];if(s.t==='img'&&q[0]>s.x&&q[0]<s.x+s.w&&q[1]>s.y&&q[1]<s.y+s.h)hit=s}
+  choose(hit?[hit]:[]);
+}
+function lasso(P){
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),t=unit(12);
+  if(Math.max(...xs)-Math.min(...xs)<t&&Math.max(...ys)-Math.min(...ys)<t)return pickAt(P[0]);
+  const inside=(x,y)=>{let r=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if(a[1]>y!==b[1]>y&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])r=!r}return r};
+  const l=strokes.filter(s=>{
+    if(s.t==='img')return!s.lock&&inside(s.x+s.w/2,s.y+s.h/2);
+    const p=s.p;let n=0,all=0;for(let i=0;i<p.length;i+=3){all++;if(inside(p[i],p[i+1]))n++;if(i){all++;if(inside(...mid(p,i/3)))n++}}return n>=all*.6});
+  choose(l);if(!l.length)toast('לא נבחר כלום. הקף את כל מה שרוצים לבחור');
+}
+function paintCrop(){
+  const s=crop.item,[x,y,w,h]=crop.r,F=crop.full;wipe();live.globalAlpha=.3;drawImg(live,s,F,[0,0,1,1]);
+  live.globalAlpha=1;live.save();live.beginPath();live.rect(x,y,w,h);live.clip();drawImg(live,s,F,[0,0,1,1]);live.restore();setFrame([x,y,x+w,y+h]);placeBar();
+}
+function startCrop(){
+  const s=sel[0],c=s.crop,w=s.w/c[2],h=s.h/c[3];crop={item:s,r:[s.x,s.y,s.w,s.h],full:[s.x-c[0]*w,s.y-c[1]*h,w,h]};
+  hide=new Set([s]);redraw();showSel();paintCrop();
+}
+function endCrop(ok){
+  const {item:s,r:[x,y,w,h],full:F}=crop;crop=null;hide=null;
+  if(ok)swap([{...s,x,y,w,h,crop:[(x-F[0])/F[2],(y-F[1])/F[3],w/F[2],h/F[3]]}]);redraw();wipe();showSel();
+}
+function copy(){
+  clip={items:sel.map(s=>s.t==='img'?{...s,lock:false}:s),page:book().pages[pi],n:0};tools();toast('הועתק. אפשר לעבור לדף אחר וללחוץ "הדבקה"');
+}
+function paste(at){
+  if(!clip||!ready||cur)return;const b=union(clip.items),same=clip.page===book().pages[pi],off=same?30*++clip.n:0;
+  let dx=off,dy=off;if(at){dx=at[0]-(b[0]+b[2])/2;dy=at[1]-(b[1]+b[3])/2}
+  const l=clip.items.map(s=>moved(s,{f:1,ox:0,oy:0,dx,dy}));deselect();tool='select';commit([...strokes,...l]);redraw();tools();choose(l);
+}
+function remove(){const g=new Set(sel);deselect();commit(strokes.filter(s=>!g.has(s)));redraw()}
+$('selbar').onclick=e=>{
+  const a=e.target.dataset.a;if(!a||!ready||cur)return;
+  if(a==='copy')copy();if(a==='del')remove();if(a==='crop')startCrop();if(a==='cropok')endCrop(true);if(a==='cropno')endCrop(false);
+  if(a==='cropall'){crop.r=[...crop.full];paintCrop()}
+  if(a==='lock'||a==='unlock'){swap([{...sel[0],lock:a==='lock'}]);showSel();toast(a==='lock'?'התמונה נעולה. כדי לפתוח, הקש עליה עם כלי הבחירה':'התמונה פתוחה לעריכה')}
+};
+
+/* ---------- pictures ---------- */
+$('addimg').onclick=()=>{closeMenu();$('photo').click()};
+$('photo').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!bk)return;const url=URL.createObjectURL(f),at=book().pages[pi];
+  try{
+    const im=new Image();im.src=url;await im.decode();const z=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*z));c.height=Math.max(1,Math.round(im.naturalHeight*z));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    const id=uid(),data=c.toDataURL('image/jpeg',.86);
+    await write(()=>{},[['img-'+id,{data}]]);await loadPic(id);if(!pics.has(id))throw 0;
+    if(!bk||book().pages[pi]!==at)return toast('הדף הוחלף לפני שהתמונה נטענה. נסה שוב');
+    const q=Math.min(1,560/c.width,640/c.height),w=c.width*q,h=c.height*q,d=desk.getBoundingClientRect();rect=sheet.getBoundingClientRect();
+    const [x,y]=pt({clientX:d.left+d.width/2,clientY:d.top+d.height/2}),s={t:'img',src:id,x:Math.max(0,Math.min(W-w,x-w/2)),y:Math.max(0,Math.min(H-h,y-h/2)),w,h,crop:[0,0,1,1],lock:false};
+    deselect();tool='select';commit([...strokes,s]);redraw();tools();choose([s]);
+  }catch(x){toast('לא הצלחתי להוסיף את התמונה')}finally{URL.revokeObjectURL(url)}
+};
+const imgOk=s=>typeof s.src==='string'&&[s.x,s.y,s.w,s.h].every(Number.isFinite)&&s.w>0&&s.h>0&&Array.isArray(s.crop)&&s.crop.length===4&&s.crop.every(v=>v>=-.001&&v<=1.001)&&s.crop[2]>0&&s.crop[3]>0;
+/* on start, drop pictures that no page uses any more */
+async function tidy(){
+  const keys=await new Promise((ok,no)=>{const q=db.transaction('pages').objectStore('pages').getAllKeys();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+  const imgs=keys.filter(x=>String(x).startsWith('img-'));if(!imgs.length)return;
+  const used=new Set();for(const b of books)for(const id of b.pages){const d=await get(id);if(d&&d.strokes)for(const s of d.strokes)if(s.t==='img')used.add('img-'+s.src)}
+  const gone=imgs.filter(x=>!used.has(x));if(gone.length)await write(()=>{},[],gone);
+}
+
+/* ---------- saving on this device ----------
+   One IndexedDB store: key 'books' holds the shelf [{id,title,color,pages:[pageId],updated}],
+   every other key is a page {format,v,paper,strokes}. 'page-1' is the page of the first version. */
+let db=null,slow=0,timer=0,ready=false,books=[],bk=null,pi=0;
+const mem=new Map(),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const PAPERS=['lines','grid','dots','blank'],page=(paper,strokes)=>({format:'machberet',v:1,paper,strokes});
+function status(t,bad){if($('status').textContent!==t)$('status').textContent=t;$('status').classList.toggle('bad',!!bad)}
+function openDb(){return new Promise((ok,no)=>{const r=indexedDB.open('machberet',1);r.onupgradeneeded=()=>r.result.createObjectStore('pages');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);setTimeout(()=>no(new Error('timeout')),5000)})}
+function get(key){return db?new Promise((ok,no)=>{const r=db.transaction('pages').objectStore('pages').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}):Promise.resolve(mem.get(key))}
+/* writes pages and changes the shelf in one transaction, always from the shelf as it is stored now */
+function write(edit,puts=[],dels=[]){
+  if(!db){puts.forEach(p=>mem.set(...p));dels.forEach(k=>mem.delete(k));edit(books);return Promise.resolve()}
+  return new Promise((ok,no)=>{
+    const t=db.transaction('pages','readwrite'),o=t.objectStore('pages');let list;
+    puts.forEach(([k,v])=>o.put(v,k));dels.forEach(k=>o.delete(k));
+    const g=o.get('books');g.onsuccess=()=>{list=g.result||[];edit(list);o.put(list,'books');t.commit?.()};
+    t.oncomplete=()=>{books=list;ok()};t.onerror=t.onabort=()=>no(t.error);
+  });
+}
+const book=()=>books.find(b=>b.id===bk);
+function queueSave(wait=20){if(!ready||!bk)return;if(db&&!slow)slow=setTimeout(()=>status('שומר…'),1500);clearTimeout(timer);timer=setTimeout(store,wait)}
+async function store(){
+  clearTimeout(timer);timer=0;const id=bk,b=book();if(!b)return;
+  const title=$('title').value.trim()||b.title;
+  try{await write(l=>{const x=l.find(y=>y.id===id);if(x){x.title=title;x.updated=Date.now()}},[[b.pages[pi],page(paper,strokes)]]);
+    if(!timer){clearTimeout(slow);slow=0;status(db?'נשמר במכשיר':'לא נשמר במכשיר',!db)}return true}
+  catch(e){clearTimeout(slow);slow=0;status('השמירה נכשלה',true);return false}
+}
+const flush=()=>timer?store():Promise.resolve(true);
+addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>document.hidden&&flush());
+function valid(d){return d&&Array.isArray(d.strokes)&&d.strokes.every(s=>s&&s.t==='img'?imgOk(s):s&&(s.t==='pen'||s.t==='marker')&&/^#[0-9a-f]{6}$/i.test(s.c)&&s.w>0&&s.w<3000&&Array.isArray(s.p)&&s.p.length>2&&s.p.length%3===0&&s.p.every(Number.isFinite))}
+const remember=()=>{try{localStorage.setItem('machberet-last',bk?JSON.stringify([bk,pi]):'')}catch(e){}};
+
+/* ---------- pages ---------- */
+async function openPage(i){
+  if(cur)finish(true);deselect();if(!await flush())return toast('השמירה נכשלה, לכן הדף לא הוחלף');
+  const b=book();if(!b)return showShelf();
+  i=Math.max(0,Math.min(b.pages.length-1,i));ready=false;let d;
+  try{d=await get(b.pages[i])}catch(e){d=null}
+  if(d!==undefined&&!valid(d)){ready=true;toast('לא הצלחתי לקרוא את הדף');return}
+  pi=i;strokes=d?d.strokes:[];paper=d&&PAPERS.includes(d.paper)?d.paper:'lines';$('paper').value=paper;undo=[];redo=[];buttons();
+  $('num').textContent=`${i+1} / ${b.pages.length}`;$('prev').disabled=i===0;$('next').disabled=i===b.pages.length-1;
+  redraw();wipe();desk.scrollTop=0;ready=true;remember();
+  if(strokes.some(s=>s.t==='img'&&!pics.has(s.src))){const at=b.pages[i];loadPics(strokes).then(()=>{if(bk===b.id&&book()?.pages[pi]===at&&!crop)redraw()})}
+}
+async function openBook(id,i=0){
+  bk=id;const b=book();if(!b){bk=null;return showShelf()}
+  $('shelf').hidden=true;$('editor').hidden=desk.hidden=false;$('title').value=b.title;
+  status(db?'נשמר במכשיר':'לא נשמר במכשיר',!db);strokes=[];layout();await openPage(i);
+}
+async function addPage(){
+  if(!ready)return;if(cur)finish(true);if(!await flush())return toast('השמירה נכשלה');
+  const id=uid(),b=bk,at=pi+1;
+  try{await write(l=>l.find(x=>x.id===b)?.pages.splice(at,0,id),[[id,page(paper,[])]]);await openPage(at)}catch(e){toast('לא הצלחתי להוסיף דף')}
+}
+async function removePage(){
+  const b=book();closeMenu();if(b.pages.length===1)return toast('זה הדף היחיד. אפשר לנקות אותו, או למחוק את המחברת מהמדף');
+  if(!await ask(`למחוק את דף ${pi+1}? אי אפשר לשחזר אותו.`))return;
+  const id=b.pages[pi],n=b.id;clearTimeout(timer);timer=0;
+  try{await write(l=>{const x=l.find(y=>y.id===n);x.pages=x.pages.filter(p=>p!==id)},[],[id]);await openPage(Math.min(pi,book().pages.length-1))}catch(e){toast('המחיקה נכשלה')}
+}
+$('prev').onclick=()=>ready&&openPage(pi-1);$('next').onclick=()=>ready&&openPage(pi+1);$('addpage').onclick=addPage;$('delpage').onclick=removePage;
+
+/* ---------- shelf ---------- */
+const COVERS=['#d8343f','#f2b417','#2a9d62','#7b4fc9','#ee7b2d','#3aa7d9'],esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cover=c=>COVERS.includes(c)?c:COVERS[0];
+async function showShelf(){
+  if(cur)finish(true);deselect();if(bk&&!await flush())return toast('השמירה נכשלה, נסה שוב');
+  bk=null;remember();closeMenu();$('editor').hidden=desk.hidden=true;$('shelf').hidden=false;$('note').hidden=!!db;shelf();
+}
+function shelf(){
+  const l=[...books].sort((a,b)=>b.updated-a.updated);
+  $('books').innerHTML=l.map(b=>`<div class="book"><button class="cover" data-id="${esc(b.id)}" style="--c:${cover(b.color)}"><b dir="auto">${esc(b.title)}</b></button><div class="meta"><span>${b.pages.length===1?'דף אחד':b.pages.length+' דפים'}</span><button data-edit="${esc(b.id)}" aria-label="עריכת ${esc(b.title)}">עריכה</button></div></div>`).join('')+'<div class="book new"><button class="cover" id="newbook">+ מחברת חדשה</button></div>';
+}
+$('books').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='newbook')editBook(null);else if(b.dataset.edit)editBook(b.dataset.edit);else openBook(b.dataset.id)};
+let editing=null,colour=COVERS[0];
+function swatches(){$('covers').innerHTML=COVERS.map((c,i)=>`<button type="button" class="sw" data-k="${c}" aria-label="${['אדום','צהוב','ירוק','סגול','כתום','תכלת'][i]}" aria-pressed="${c===colour}"><i style="background:${c}"></i></button>`).join('')}
+$('covers').onclick=e=>{const b=e.target.closest('button');if(b){colour=b.dataset.k;swatches()}};
+function editBook(id){
+  editing=id;const b=books.find(x=>x.id===id);$('etitle').textContent=b?'עריכת מחברת':'מחברת חדשה';$('bok').textContent=b?'שמירה':'יצירה';
+  $('bname').value=b?b.title:'';colour=b?cover(b.color):COVERS[books.length%COVERS.length];$('pp').hidden=!!b;$('bdel').hidden=!b;swatches();$('edit').showModal();$('bname').focus();
+}
+$('bno').onclick=()=>$('edit').close();
+$('form').onsubmit=async e=>{
+  e.preventDefault();const title=$('bname').value.trim(),c=colour,id=editing;if(!title){$('bname').focus();return toast('כתוב את שם הנושא')}
+  $('edit').close();
+  try{
+    if(id){await write(l=>{const x=l.find(y=>y.id===id);if(x){x.title=title;x.color=c}});shelf()}
+    else{const n=uid(),p=uid();await write(l=>l.push({id:n,title,color:c,pages:[p],updated:Date.now()}),[[p,page($('bpaper').value,[])]]);openBook(n)}
+  }catch(x){toast('השמירה נכשלה')}
+};
+$('bdel').onclick=async()=>{
+  const b=books.find(x=>x.id===editing);$('edit').close();if(!b)return;
+  if(!await ask(`למחוק את "${b.title}" על כל הדפים שלה (${b.pages.length})? אי אפשר לשחזר אותה.`))return;
+  try{await write(l=>{const i=l.findIndex(x=>x.id===b.id);if(i>=0)l.splice(i,1)},[],b.pages);shelf();toast('המחברת נמחקה')}catch(e){toast('המחיקה נכשלה')}
+};
+function ask(q){return new Promise(ok=>{const d=$('ask');$('q').textContent=q;let a=false;$('yes').onclick=()=>{a=true;d.close()};$('no').onclick=()=>d.close();d.onclose=()=>ok(a);d.showModal();$('no').focus()})}
+(async()=>{
+  try{db=await openDb();
+    const l=await get('books');
+    if(l)books=l;
+    else{ // first run of this version: keep the single page of the earlier one
+      const d=await get('page-1'),t=d&&String(d.title||'').trim();
+      if(d)await write(x=>x.push({id:'book-1',title:t&&t!=='דף חדש'?t.slice(0,80):'המחברת הראשונה',color:COVERS[0],pages:['page-1'],updated:Date.now()}));
+    }
+    tidy().catch(()=>{});
+    try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
+  }catch(e){db=null;books=[]}
+  let last=null;try{last=JSON.parse(localStorage.getItem('machberet-last')||'null')}catch(e){}
+  if(last&&books.some(b=>b.id===last[0]))openBook(last[0],last[1]|0);else showShelf();
+})();
+
+/* ---------- export and import ---------- */
+function pageOps({paper,strokes},name){
+  const f=n=>+n.toFixed(2),rgb=c=>[1,3,5].map(i=>f(parseInt(c.slice(i,i+2),16)/255)).join(' '),o=['0.595 0 0 -0.595 0 841.33 cm 1 J 1 j'];
+  const L=paperLines(paper);if(L.length)o.push('0.73 0.8 0.94 RG 1 w',...L.map(l=>`${l[0]} ${l[1]} m ${l[2]} ${l[3]} l`),'S');
+  if(paper==='lines')o.push('0.93 0.6 0.63 RG 1.5 w 910 0 m 910 1414 l S');
+  if(paper==='dots'){o.push('0.62 0.7 0.86 rg');for(let y=25;y<H;y+=25)for(let x=25;x<W;x+=25)o.push(`${x-1} ${y-1} 2 2 re`);o.push('f')}
+  const quad=(a,q,b)=>`${f(a[0]+2/3*(q[0]-a[0]))} ${f(a[1]+2/3*(q[1]-a[1]))} ${f(b[0]+2/3*(q[0]-b[0]))} ${f(b[1]+2/3*(q[1]-b[1]))} ${f(b[0])} ${f(b[1])} c`;
+  for(const s of strokes)if(s.t==='img'&&pics.has(s.src)){const w=s.w/s.crop[2],h=s.h/s.crop[3],x=s.x-s.crop[0]*w,y=s.y-s.crop[1]*h;
+    o.push(`q ${f(s.x)} ${f(s.y)} ${f(s.w)} ${f(s.h)} re W n ${f(w)} 0 0 ${f(-h)} ${f(x)} ${f(y+h)} cm /${name(s.src)} Do Q`)}
+  for(const s of strokes){
+    if(s.t==='img')continue;
+    const p=s.p,n=p.length/3,P=i=>[p[i*3],p[i*3+1]],mk=s.t==='marker';
+    o.push(`q ${mk?'/M gs ':''}${rgb(s.c)} RG`);
+    if(mk||n<2){o.push(`${f(mk?s.w:pw(s,0))} w ${P(0).join(' ')} m`);for(let i=1;i<n;i++)o.push(quad(i>1?mid(p,i-1):P(0),P(i-1),mid(p,i)));o.push(`${f(P(n-1)[0]+.01)} ${P(n-1)[1]} l S`)}
+    else{for(let i=1;i<n;i++){const a=i>1?mid(p,i-1):P(0);o.push(`${f(pw(s,i))} w ${f(a[0])} ${f(a[1])} m ${quad(a,P(i-1),mid(p,i))} S`)}
+      const m=mid(p,n-1);o.push(`${f(m[0])} ${f(m[1])} m ${P(n-1).join(' ')} l S`)}
+    o.push('Q');
+  }
+  return o.join('\n');
+}
+async function toPdf(pages){
+  await loadPics(pages.flatMap(p=>p.strokes));
+  const n=pages.length,ids=[],objs=['<</Type/Catalog/Pages 2 0 R>>',`<</Type/Pages/Kids[${pages.map((_,i)=>3+i*2+' 0 R').join(' ')}]/Count ${n}>>`];
+  const name=id=>{if(!ids.includes(id))ids.push(id);return'I'+ids.indexOf(id)};
+  const ops=pages.map(p=>pageOps(p,name)),x0=3+n*2,res=ids.length?`/XObject<<${ids.map((_,i)=>`/I${i} ${x0+i} 0 R`).join('')}>>`:'';
+  ops.forEach((b,i)=>objs.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 841.33]/Contents ${4+i*2} 0 R/Resources<</ExtGState<</M<</CA 0.4>>>>${res}>>>>`,`<</Length ${b.length}>>\nstream\n${b}\nendstream`));
+  for(const id of ids){const p=pics.get(id),b=atob(p.data.split(',')[1]);objs.push(`<</Type/XObject/Subtype/Image/Width ${p.img.naturalWidth}/Height ${p.img.naturalHeight}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.length}>>\nstream\n${b}\nendstream`)}
+  let len=0;const out=[],at=[],add=t=>{out.push(t);len+=t.length};add('%PDF-1.4\n');
+  objs.forEach((b,i)=>{at.push(len);add(`${i+1} 0 obj\n${b}\nendobj\n`)});
+  const x=len,m=objs.length+1;add(`xref\n0 ${m}\n0000000000 65535 f \n${at.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${m}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  const all=out.join(''),u=new Uint8Array(all.length);for(let i=0;i<all.length;i++)u[i]=all.charCodeAt(i);return u;
+}
+let downloads=null;const dl=window.claude?.use?window.claude.use('downloads').then(d=>downloads=d).catch(()=>null):Promise.resolve(null);
+async function give(name,ext,make,type){
+  closeMenu();if(!downloads)await Promise.race([dl,new Promise(r=>setTimeout(r,3000))]);
+  if(!downloads)return toast('הייצוא לא זמין בתצוגה הזו. נסה לפתוח את הדף בדפדפן');
+  let text;try{if(!await flush())throw 0;text=await make()}catch(e){return toast('לא הצלחתי להכין את הקובץ')}
+  name=(name.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'מחברת')+ext;
+  try{await downloads.save({filename:name,data:new Blob([text],{type})})}catch(e){toast('הקובץ לא נשמר')}
+}
+async function pack(b){
+  const pages=[];for(const id of b.pages){const d=await get(id);if(d!==undefined&&!valid(d))throw new Error('page');pages.push({paper:d?d.paper:'lines',strokes:d?d.strokes:[]})}
+  const images={};for(const p of pages)for(const s of p.strokes)if(s.t==='img'&&!images[s.src]){const d=await get('img-'+s.src);if(d)images[s.src]=d.data}
+  return{format:'machberet',v:2,title:b.title,color:b.color,pages,images};
+}
+$('pdf').onclick=()=>give($('title').value,'.pdf',async()=>toPdf((await pack(book())).pages),'application/pdf');
+$('pdf1').onclick=()=>give(`${$('title').value} - דף ${pi+1}`,'.pdf',()=>toPdf([{paper,strokes}]),'application/pdf');
+$('save').onclick=()=>give($('title').value,'.json',async()=>JSON.stringify(await pack(book())),'application/json');
+$('backup').onclick=()=>{
+  if(!books.length)return toast('אין עדיין מחברות לגיבוי');const d=new Date(),z=n=>String(n).padStart(2,'0');
+  give(`גיבוי מחברות ${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`,'.json',async()=>{const l=[];for(const b of books)l.push(await pack(b));return JSON.stringify({format:'machberet-all',v:1,books:l})},'application/json')};
+$('import').onclick=()=>$('file').click();
+/* files are always added as new notebooks and never replace one */
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;let l;
+  try{const d=JSON.parse(await f.text());
+    l=(d.format==='machberet-all'?d.books:[d]).map(b=>b.v===1?{title:b.title,pages:[b]}:b);
+    if(!l.length||!l.every(b=>Array.isArray(b.pages)&&b.pages.length&&b.pages.every(valid)))throw 0}
+  catch(x){return toast('זה לא קובץ מחברת תקין')}
+  try{const puts=[],add=l.map((b,i)=>({id:uid(),title:String(b.title||'מחברת').slice(0,80),color:cover(b.color),updated:Date.now()-i,pages:(m=>b.pages.map(p=>{
+      const id=uid(),items=p.strokes.flatMap(s=>{
+        if(s.t!=='img')return[s];const data=b.images&&Object.hasOwn(b.images,s.src)&&b.images[s.src];if(typeof data!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(data))return[];
+        if(!m.has(s.src)){const n=uid();m.set(s.src,n);puts.push(['img-'+n,{data}])}return[{...s,src:m.get(s.src)}]});
+      puts.push([id,page(PAPERS.includes(p.paper)?p.paper:'lines',items)]);return id}))(new Map())}));
+    await write(x=>x.push(...add),puts);shelf();toast(add.length===1?'המחברת נוספה למדף':`${add.length} מחברות נוספו למדף`)}
+  catch(x){toast('השמירה נכשלה')}
+};
+$('clear').onclick=()=>{closeMenu();deselect();if(!strokes.length)return;commit([]);redraw();toast('הדף נוקה. אפשר לשחזר בכפתור הביטול')};
+
+/* ---------- toolbar ---------- */
+let tt;function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4000)}
+function closeMenu(){$('quick').hidden=true;$('palette').hidden=true;$('more').hidden=true;$('menu').setAttribute('aria-expanded',false)}
+$('menu').onclick=()=>{const h=$('more').hidden;closeMenu();$('more').hidden=!h;$('menu').setAttribute('aria-expanded',h)};
+$('straight').setAttribute('aria-pressed',straight);$('whole').setAttribute('aria-pressed',whole);
+$('whole').onclick=()=>{whole=!whole;$('whole').setAttribute('aria-pressed',whole);try{localStorage.setItem('machberet-whole',whole?'1':'0')}catch(e){}toast(whole?'המחק מוחק כל קו שהוא נוגע בו':'המחק מוחק רק איפה שהוא עובר')};
+$('straight').onclick=()=>{straight=!straight;$('straight').setAttribute('aria-pressed',straight);try{localStorage.setItem('machberet-straight',straight?'1':'0')}catch(e){}toast(straight?'קו ארוך וכמעט ישר יתיישר לבד':'הקווים יישארו כמו שציירת')};
+$('finger').onclick=()=>{setFinger(!finger);toast(finger?'האצבע כותבת. שתי אצבעות גוללות':'האצבע גוללת. נקישה כפולה באצבע מחליפה למחק וחזרה')};
+const NAMES={'#14213d':'שחור','#1f4fd1':'כחול','#d62f3c':'אדום','#16803c':'ירוק','#ffd500':'צהוב','#5fe08a':'ירוק בהיר','#ff8fc0':'ורוד','#6cc8ff':'תכלת'};
+/* tapping the colour already in use (so also a double tap on any colour) opens the palette; the choice replaces that slot */
+function openPalette(){
+  const now=COLORS[tool][pick[tool].c];
+  $('grid').innerHTML=PALETTE[tool].map((c,i)=>`<button class="sw" data-h="${c}" aria-label="${NAMES[c]||'צבע '+(i+1)}" aria-pressed="${c===now}"><i style="background:${c}"></i></button>`).join('');
+  $('own').value=now;$('palette').hidden=false;
+}
+function saveColors(){try{localStorage.setItem('machberet-colors',JSON.stringify(COLORS))}catch(e){}tools()}
+$('grid').onclick=e=>{const b=e.target.closest('button');if(!b)return;COLORS[tool][pick[tool].c]=b.dataset.h;saveColors();closeMenu()};
+$('own').oninput=e=>{if(COLORS[tool]){COLORS[tool][pick[tool].c]=e.target.value.toLowerCase();saveColors()}};
+$('reset').onclick=()=>{Object.assign(COLORS,JSON.parse(DEFAULTS));saveColors();closeMenu();toast('הצבעים חזרו לברירת המחדל')};
+function tools(){
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
+  document.querySelectorAll('[data-qt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.qt===tool));
+  const cs=a=>(COLORS[tool]||[]).map((c,i)=>`<button class="sw" data-${a}="${i}" aria-label="${NAMES[c]||'צבע '+(i+1)}" aria-pressed="${pick[tool].c===i}"><i style="background:${c}"></i></button>`).join('');
+  if(tool!=='select'||(crop&&!sel))deselect();const picked=tool==='select';
+  const ws=a=>picked?'':[6,11,17].map((d,i)=>`<button class="wd" data-${a}="${i}" aria-label="עובי ${i+1}" aria-pressed="${pick[tool].w===i}"><i style="width:${d}px;height:${d}px"></i></button>`).join('');
+  $('colors').innerHTML=cs('c');$('widths').innerHTML=picked?`<button id="paste" ${clip?'':'disabled'}>הדבקה</button><span class="hint">הקף או הקש כדי לבחור</span>`:ws('w');$('qc').innerHTML=cs('qc');$('qw').innerHTML=ws('qw');$('qc').hidden=!COLORS[tool];$('qw').hidden=picked;
+}
+document.querySelector('header').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='paste')return paste();
+  if(d.c&&pick[tool].c===+d.c){const h=$('palette').hidden;closeMenu();if(h)openPalette();return}
+  if(d.tool||d.c)$('palette').hidden=true;
+  if(d.tool)useTool(d.tool);else if(d.c)pick[tool].c=+d.c;else if(d.w)pick[tool].w=+d.w;else return;tools()});
+function useTool(t){if(t==='eraser'&&tool!=='eraser')back=tool;tool=t}
+$('quick').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='qundo')return step(undo,redo);if(b.id==='qredo')return step(redo,undo);
+  if(b.id==='qp'){rect=sheet.getBoundingClientRect();closeMenu();return paste(pt({clientX:quickAt[0],clientY:quickAt[1]}))}
+  if(d.qt)useTool(d.qt);else{if(d.qc)pick[tool].c=+d.qc;else pick[tool].w=+d.qw;closeMenu()}tools()};
+$('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo);
+$('paper').onchange=e=>{paper=e.target.value;redraw();queueSave()};
+$('title').oninput=()=>queueSave(400);
+const centre=z=>{const r=desk.getBoundingClientRect();zoomTo(z,r.left+r.width/2,r.top+r.height/2)};
+$('home').onclick=()=>showShelf();$('zin').onclick=()=>centre(zoom*1.25);$('zout').onclick=()=>centre(zoom/1.25);$('zfit').onclick=()=>centre(1);
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeMenu();deselect()}
+  if(sel&&!crop&&!cur&&!locked()&&(e.key==='Delete'||e.key==='Backspace')&&e.target===document.body)return remove();
+  if(!(e.ctrlKey||e.metaKey)||e.target===$('title'))return;
+  if(e.code==='KeyZ'){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}
+  if(e.code==='KeyC'&&sel&&!crop){e.preventDefault();copy()}
+  if(e.code==='KeyV'&&clip&&bk){e.preventDefault();paste()}
+  if(e.code==='KeyY'){e.preventDefault();step(redo,undo)}});
+try{const v=localStorage.getItem('machberet-finger');if(v){sawPen=true;setFinger(v==='1')}}catch(e){}
+tools();buttons();
+let lw=0;const ro=new ResizeObserver(()=>{if(desk.clientWidth&&desk.clientWidth!==lw){lw=desk.clientWidth;if(cur)finish(true);layout()}});ro.observe(desk);
+}
+</script></body></html>
