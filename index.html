@@ -244,12 +244,12 @@ function step(a,b){if(cur||!ready||!a.length)return;deselect();b.push(strokes);s
 
 /* ---------- input ---------- */
 let cur=null,rect,drawn=0,raf=0,erased=null,last=null;
-const touches=new Map();let pinch=null,tap=null,lastTap=null,press=0,pressed=false,rest=null,penAt=0,back='pen';
+const touches=new Map(),taps=new Map();let pinch=null,lastTap=null,press=0,pressed=false,rest=null,penAt=0,penHold=0,penRest=null,swipe=null,turn=0,back='pen';
 /* a finger resting on the page opens the quick menu beside it; never during or just after pen work, or for a palm */
 function dropPress(){clearTimeout(press);press=0}
-function openQuick(x,y){
-  press=0;if(cur&&cur.type==='touch')finish(false);if(cur||pinch||touches.size!==1||!ready)return;
-  closeMenu();tap=lastTap=null;pressed=true;quickAt=[x,y];$('qp').hidden=!clip;const m=$('quick'),d=desk.getBoundingClientRect();m.hidden=false;
+function openQuick(x,y,byPen){
+  press=0;if(cur&&(byPen||cur.type==='touch'))finish(false);if(cur||pinch||(!byPen&&touches.size!==1)||!ready)return;swipe=null;
+  closeMenu();taps.clear();lastTap=null;pressed=!byPen;quickAt=[x,y];$('qp').hidden=!clip;const m=$('quick'),d=desk.getBoundingClientRect();m.hidden=false;
   const w=m.offsetWidth,h=m.offsetHeight,top=y-h-28;
   m.style.left=Math.max(d.left+8,Math.min(d.right-w-8,x-w/2))+'px';
   m.style.top=(top>=d.top+4?top:Math.min(innerHeight-h-8,y+34))+'px';
@@ -266,19 +266,26 @@ function begin(e){
 /* straight lines: a long, nearly straight stroke snaps on lift; holding still at the end snaps any stroke */
 let straight=true,hold=0,anchor=null;try{straight=localStorage.getItem('machberet-straight')!=='0'}catch(e){}
 function lineOf(p,tol,min){
-  const n=p.length,ax=p[0],ay=p[1],bx=p[n-3],by=p[n-2],L=Math.hypot(bx-ax,by-ay);if(L<min)return null;
-  let far=0,q=0;for(let i=0;i<n;i+=3){q+=p[i+2];const u=((p[i]-ax)*(bx-ax)+(p[i+1]-ay)*(by-ay))/L;if(u<far-Math.max(12,L*.06))return null;far=Math.max(far,u);if(segD(p[i],p[i+1],ax,ay,bx,by)>Math.max(6,tol*L))return null}
-  return snap(ax,ay,bx,by,Math.round(q/(n/3)*100)/100);
+  const n=p.length/3;if(n<2)return null;const at=[0];for(let i=1;i<n;i++)at.push(at[i-1]+Math.hypot(p[i*3]-p[i*3-3],p[i*3+1]-p[i*3-2]));
+  const all=at[n-1],cutEnd=Math.min(16,all*.08);if(all<min)return null;
+  let a=0,b=n-1;while(a<b-1&&at[a]<cutEnd)a++;while(b>a+1&&all-at[b]<cutEnd)b--;
+  let m=0,cx=0,cy=0,xx=0,xy=0,yy=0,q=0;const w=i=>(at[Math.min(b,i+1)]-at[Math.max(a,i-1)])/2+.01;
+  for(let i=a;i<=b;i++){const v=w(i);m+=v;cx+=v*p[i*3];cy+=v*p[i*3+1];q+=v*p[i*3+2]}cx/=m;cy/=m;
+  for(let i=a;i<=b;i++){const v=w(i),x=p[i*3]-cx,y=p[i*3+1]-cy;xx+=v*x*x;xy+=v*x*y;yy+=v*y*y}
+  const g=Math.atan2(2*xy,xx-yy)/2,back=(p[b*3]-p[a*3])*Math.cos(g)+(p[b*3+1]-p[a*3+1])*Math.sin(g)<0?-1:1,ux=Math.cos(g)*back,uy=Math.sin(g)*back;
+  const along=i=>(p[i*3]-cx)*ux+(p[i*3+1]-cy)*uy,t0=along(0),t1=along(n-1),L=t1-t0;if(L<min)return null;
+  let far=-1e9;for(let i=a;i<=b;i++){const t=along(i);if(t<far-Math.max(12,L*.08)||Math.abs((p[i*3+1]-cy)*ux-(p[i*3]-cx)*uy)>Math.max(5,tol*L))return null;far=Math.max(far,t)}
+  const z=v=>Math.round(v*10)/10;return snap(z(cx+ux*t0),z(cy+uy*t0),z(cx+ux*t1),z(cy+uy*t1),Math.round(q/m*100)/100);
 }
 function snap(ax,ay,bx,by,q){
   const t=Math.tan(2.5*Math.PI/180),dx=Math.abs(bx-ax),dy=Math.abs(by-ay);
   if(dy<dx*t)by=ay;else if(dx<dy*t)bx=ax;return[ax,ay,q,bx,by,q];
 }
-function holdCheck(){hold=0;if(!cur||!cur.s||cur.line)return;const l=lineOf(cur.s.p,.14,40);if(l){cur.line=true;cur.s.p=l;paint()}}
+function holdCheck(){hold=0;if(!cur||!cur.s||cur.line)return;const l=lineOf(cur.s.p,.09,40);if(l){cur.line=true;cur.s.p=l;paint()}}
 function add(e){
   const [x,y]=pt(e),p=cur.s.p,n=p.length;
   if(cur.line){cur.s.p=snap(p[0],p[1],x,y,p[2]);if(!raf)raf=requestAnimationFrame(paint);return}
-  if(straight&&(!n||Math.hypot(x-anchor[0],y-anchor[1])>10)){anchor=[x,y];clearTimeout(hold);hold=setTimeout(holdCheck,450)}
+  if(straight&&(!n||Math.hypot(x-anchor[0],y-anchor[1])>Math.max(10,10*W/rect.width))){anchor=[x,y];clearTimeout(hold);hold=setTimeout(holdCheck,450)}
   if(n&&Math.hypot(x-p[n-3],y-p[n-2])<.6)return;
   let q=e.pointerType==='pen'&&e.pressure?e.pressure:.5;if(n)q=p[n-1]*.6+q*.4;
   p.push(x,y,Math.round(q*100)/100);if(!raf)raf=requestAnimationFrame(paint);
@@ -328,34 +335,48 @@ function finish(keep){
   if(!cur)return;const s=cur.s,line=cur.line,c0=cur;cur=null;clearTimeout(hold);cancelAnimationFrame(raf);raf=0;
   if(c0.mode)return endSel(c0,keep);
   if(s){if(!keep||s.t==='marker'||line)wipe();else wipeLater();if(keep){
-    const before=strokes,l=straight&&!line?lineOf(s.p,.06,140):null;commit([...before,s]);
+    const before=strokes,l=straight&&!line?lineOf(s.p,.05,115):null;commit([...before,s]);
     if(l){wipe();commit([...before,{...s,p:l}]);redraw()}else{base.setTransform(k,0,0,k,0,0);drawStroke(base,s)}}}
   else wipe();
   if(!s&&dirty){redraw(dirty);dirty=null}
   if(!s&&erased!==strokes){const n=strokes;strokes=erased;if(keep)commit(n);else redraw()}
 }
 function setFinger(v){finger=v;try{localStorage.setItem('machberet-finger',v?'1':'0')}catch(e){}$('finger').setAttribute('aria-pressed',v)}
+function slide(x,ms){sheet.style.transition=ms?`transform ${ms}ms ease-out`:'none';sheet.style.transform=x?`translateX(${x}px)`:''}
+function settle(){turn++;swipe=null;slide(0,0)}
+const pause=ms=>new Promise(z=>setTimeout(z,ms)),pageBy=d=>{const i=pi+d,b=book();return b&&i>=0&&i<b.pages.length?i:-1};
+async function endSwipe(ok,x){
+  const w=swipe;swipe=null;if(!w||w.dir!=='h')return;
+  const dx=x-w.x,ms=Math.max(1,performance.now()-w.t),d=dx>0?1:-1,far=Math.abs(dx),i=pageBy(d),go=ok&&(far>desk.clientWidth*.22||(far>45&&far/ms>.45)),me=++turn,out=d*desk.clientWidth;
+  if(!go||i<0){slide(0,170);if(sel)showSel();if(go)toast(d>0?'זה הדף האחרון. להוספת דף לחץ "+ דף"':'זה הדף הראשון');return}
+  slide(out,150);await pause(150);if(me!==turn)return;
+  await openPage(i);if(me!==turn)return;
+  slide(-out*.6,0);sheet.getBoundingClientRect();slide(0,170);
+}
 desk.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='pen'||!touches.size||e.isPrimary)settle();
   closeMenu();if(document.activeElement===$('title'))$('title').blur();
   const on=sheet.contains(e.target);
   if(e.pointerType==='pen'){
-    penAt=e.timeStamp;tap=lastTap=null;dropPress();pressed=false;
+    penAt=e.timeStamp;taps.clear();lastTap=null;dropPress();pressed=false;
     if(!sawPen){sawPen=true;setFinger(false);toast('העט כותב והאצבע גוללת. נקישה כפולה באצבע: מחק וחזרה. לחיצה ארוכה: תפריט מהיר')}
     touches.clear();pinch=null;if(cur)finish(false);
-    if(on){desk.setPointerCapture(e.pointerId);begin(e)}e.preventDefault();return}
+    if(on){desk.setPointerCapture(e.pointerId);begin(e);penRest=[e.clientX,e.clientY];clearTimeout(penHold);penHold=setTimeout(()=>{penHold=0;if(cur&&cur.type==='pen'&&!crop)openQuick(...penRest,true)},600)}e.preventDefault();return}
   if(e.pointerType==='touch'){
     if(cur&&cur.type==='pen')return;
     if(e.isPrimary){touches.clear();pinch=null;pressed=false}
     touches.set(e.pointerId,[e.clientX,e.clientY]);desk.setPointerCapture(e.pointerId);
-    tap=touches.size===1&&!finger&&on&&e.timeStamp-penAt>400?{id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp}:null;
+    if(!finger&&on&&e.timeStamp-penAt>120&&Math.max(e.width||0,e.height||0)<140)taps.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp});
     dropPress();if(touches.size===1&&on&&e.timeStamp-penAt>400&&Math.max(e.width||0,e.height||0)<140){rest=[e.clientX,e.clientY];press=setTimeout(openQuick,450,...rest)}
-    if(touches.size===2){if(cur)finish(false);pinch=gauge()}
+    if(touches.size===2){if(swipe)settle();if(cur)finish(false);pinch=gauge()}
     else if(touches.size===1&&on&&(finger||onSel(e)))begin(e);
+    if(touches.size===1&&!cur&&!crop&&ready&&e.timeStamp-penAt>400&&Math.max(e.width||0,e.height||0)<140)swipe={x:e.clientX,y:e.clientY,t:performance.now(),dir:''};
     return}
   if(e.button===0&&on){desk.setPointerCapture(e.pointerId);begin(e)}
 });
 function gauge(){const [a,b]=[...touches.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:zoom}}
 desk.addEventListener('pointermove',e=>{
+  if(penHold&&e.pointerType==='pen'&&Math.hypot(e.clientX-penRest[0],e.clientY-penRest[1])>6){clearTimeout(penHold);penHold=0}
   if(press&&touches.has(e.pointerId)&&Math.hypot(e.clientX-rest[0],e.clientY-rest[1])>=16)dropPress();
   if(cur&&cur.id===e.pointerId){
     const l=e.getCoalescedEvents?e.getCoalescedEvents():[];
@@ -364,19 +385,30 @@ desk.addEventListener('pointermove',e=>{
   const o=touches.get(e.pointerId);if(!o||pressed)return;
   if(press)return;
   touches.set(e.pointerId,[e.clientX,e.clientY]);
+  if(swipe&&touches.size===1){
+    const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+    if(!swipe.dir&&Math.hypot(dx,dy)>14){
+      const room=desk.scrollWidth-desk.clientWidth,edge=dx>0?desk.scrollLeft<=1:desk.scrollLeft>=room-1;
+      swipe.dir=edge&&Math.abs(dx)>Math.abs(dy)*1.4?'h':'v';if(swipe.dir==='h'){taps.clear();lastTap=null;$('selbar').hidden=true}
+    }
+    if(swipe.dir==='h')return slide(pageBy(dx>0?1:-1)<0?dx*.2:dx,0);
+  }
   if(touches.size===1&&!pinch){desk.scrollLeft-=e.clientX-o[0];desk.scrollTop-=e.clientY-o[1]}
   else if(touches.size===2&&pinch){const g=gauge();desk.scrollLeft-=g.x-pinch.x;desk.scrollTop-=g.y-pinch.y;zoomTo(pinch.z*g.d/pinch.d,g.x,g.y,false);pinch.x=g.x;pinch.y=g.y}
 });
 function up(e){
-  if(e.pointerType==='pen')penAt=e.timeStamp;
-  if(tap&&tap.id===e.pointerId){
-    const n=tap,near=(a,x,y,d)=>Math.hypot(a.x-x,a.y-y)<d;tap=null;
-    if(e.type!=='pointerup'||e.timeStamp-n.t>250||!near(n,e.clientX,e.clientY,12))lastTap=null;
-    else if(tool==='select'||crop){lastTap=null;if(!cur&&!crop){rect=sheet.getBoundingClientRect();pickAt(pt(e))}}
-    else if(lastTap&&n.t-lastTap.t<400&&near(lastTap,n.x,n.y,45)){lastTap=null;flip()}
-    else lastTap=n;
+  if(e.pointerType==='pen'){penAt=e.timeStamp;clearTimeout(penHold);penHold=0}
+  /* every finger is judged on its own, so a hand resting on the page doesn't block a double tap */
+  const n=taps.get(e.pointerId);taps.delete(e.pointerId);
+  if(n){
+    const near=(a,x,y,d)=>Math.hypot(a.x-x,a.y-y)<d;
+    if(e.type!=='pointerup'||e.timeStamp-n.t>300||!near(n,e.clientX,e.clientY,18))lastTap=null;
+    else if(crop)lastTap=null;
+    else if(lastTap&&n.t-lastTap.t<550&&near(lastTap,n.x,n.y,50)){lastTap=null;if(cur&&cur.type==='touch')finish(false);flip()}
+    else{lastTap=n;if(tool==='select'&&!cur){rect=sheet.getBoundingClientRect();pickAt(pt(e))}}
   }
   if(cur&&cur.id===e.pointerId)finish(e.type==='pointerup'||cur.type==='pen');
+  if(swipe&&touches.has(e.pointerId))endSwipe(e.type==='pointerup',e.clientX);
   dropPress();touches.delete(e.pointerId);if(!touches.size)pressed=false;if(pinch&&!touches.size){pinch=null;layout()}
 }
 desk.addEventListener('pointerup',up);desk.addEventListener('pointercancel',up);
