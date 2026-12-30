@@ -34,7 +34,7 @@ header{background:var(--bar);padding:6px 12px;display:grid;gap:4px;flex:none}
 .sw,.wd{padding:0}
 .wd i{border-radius:50%;background:currentColor}
 select{height:44px;border:0;border-radius:10px;background:var(--soft);padding:0 10px}
-#more{position:absolute;inset-inline-end:12px;top:56px;z-index:5;background:var(--bar);border-radius:14px;padding:8px;display:grid;box-shadow:0 10px 30px #0006;width:min(300px,calc(100% - 24px))}
+#more{position:absolute;inset-inline-end:12px;top:56px;z-index:5;background:var(--bar);border-radius:14px;padding:8px;display:grid;box-shadow:0 10px 30px #0006;width:min(300px,calc(100% - 24px));max-height:calc(100% - 68px);overflow:auto}
 #more .pl{display:flex;align-items:center;justify-content:space-between;padding:0 10px 6px}
 #palette{position:absolute;top:108px;inset-inline-start:12px;z-index:5;background:var(--bar);border-radius:14px;padding:10px;box-shadow:0 10px 30px #0006;width:min(316px,calc(100% - 24px))}
 #grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}#grid i{width:32px;height:32px}
@@ -80,6 +80,7 @@ select{height:44px;border:0;border-radius:10px;background:var(--soft);padding:0 
  <button id="whole">המחק מוחק קו שלם</button>
  <button id="pdf">ייצוא המחברת ל־PDF</button>
  <button id="pdf1">ייצוא הדף הזה ל־PDF</button>
+ <button id="pdfsome">ייצוא דפים נבחרים ל־PDF</button>
  <button id="save">ייצוא קובץ מחברת</button>
  <button id="clear" style="color:var(--red)">ניקוי הדף</button>
  <button id="delpage" style="color:var(--red)">מחיקת הדף</button>
@@ -101,6 +102,13 @@ h1{font-size:34px;line-height:1.1;margin:0;flex:1 1 220px;font-weight:600}
 .new .cover{background:none;border:2px dashed #ffffffb0;box-shadow:none;color:#fff;padding:0;border-radius:12px;font-size:17px}
 .meta{display:flex;align-items:center;font-size:14px;margin-top:4px}.meta span{flex:1}
 dialog{border:0;border-radius:18px;padding:22px;width:min(400px,calc(100% - 32px));background:var(--bar);color:var(--ink);box-shadow:0 20px 60px #0008}
+#some{width:min(640px,calc(100% - 32px))}#some .row button:not(.main){background:var(--soft)}
+#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;margin-top:14px;max-height:52vh;overflow:auto;padding:4px}
+#thumbs button{height:auto;padding:6px;display:block;position:relative;background:var(--soft);border-radius:12px;font-size:15px}
+#thumbs canvas{display:block;width:100%;aspect-ratio:1000/1414;background:#fff;border-radius:6px;margin-bottom:4px}
+#thumbs button[aria-pressed=true]{box-shadow:0 0 0 3px #1f4fd1}
+#thumbs svg{position:absolute;bottom:5px;left:6px;width:24px;height:24px;padding:4px;border-radius:50%;background:#1f4fd1;color:#fff;stroke-width:3}
+#thumbs button[aria-pressed=false] svg{display:none}
 dialog::backdrop{background:#0b142c99}
 h2{font-size:22px;margin:0 0 14px}
 #form label,#lc{display:block;font-size:15px;margin:12px 0 4px;color:var(--dim)}
@@ -132,6 +140,10 @@ h2{font-size:22px;margin:0 0 14px}
  <div id="pp"><label for="bpaper">נייר</label><select id="bpaper"><option value="lines">שורות</option><option value="grid">משבצות</option><option value="dots">נקודות</option><option value="blank">חלק</option></select></div>
  <div class="row end"><button type="button" id="bdel" style="color:var(--red)">מחיקת המחברת</button><button type="button" id="bno">ביטול</button><button type="submit" class="main" id="bok">יצירה</button></div>
 </form></dialog>
+<dialog id="some"><h2>אילו דפים לייצא?</h2>
+ <div class="row"><button id="sall">סימון הכול</button><button id="snone">ניקוי הסימון</button></div>
+ <div id="thumbs"></div>
+ <div class="row end"><button id="sno">ביטול</button><button id="sok" class="main">ייצוא</button></div></dialog>
 <dialog id="ask"><p id="q"></p><div class="row end"><button id="no">ביטול</button><button id="yes" class="main danger">מחיקה</button></div></dialog>
 <input id="photo" type="file" accept="image/*" hidden>
 <div id="selbar" role="group" aria-label="פעולות על הבחירה" hidden></div>
@@ -209,13 +221,16 @@ function box(s){
   b=[b[0]-s.w,b[1]-s.w,b[2]+s.w,b[3]+s.w];boxes.set(s,b);return b;
 }
 const hits=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-function redraw(area){
-  const c=base;c.save();c.setTransform(k,0,0,k,0,0);
-  if(area){area=[Math.floor(area[0]*k)/k,Math.floor(area[1]*k)/k,Math.ceil(area[2]*k)/k,Math.ceil(area[3]*k)/k];c.beginPath();c.rect(area[0],area[1],area[2]-area[0],area[3]-area[1]);c.clip()}
-c.globalAlpha=1;c.fillStyle='#fff';c.fillRect(0,0,W,H);
+function paperOn(c,paper){
+  c.globalAlpha=1;c.fillStyle='#fff';c.fillRect(0,0,W,H);
   c.strokeStyle='#b9cdf0';c.lineWidth=1;c.beginPath();for(const l of paperLines(paper)){c.moveTo(l[0],l[1]);c.lineTo(l[2],l[3])}c.stroke();
   if(paper==='lines'){c.strokeStyle='#ee9aa1';c.lineWidth=1.5;c.beginPath();c.moveTo(910,0);c.lineTo(910,H);c.stroke()}
   if(paper==='dots'){c.fillStyle='#9fb4dc';for(let y=25;y<H;y+=25)for(let x=25;x<W;x+=25)c.fillRect(x-1,y-1,2,2)}
+}
+function redraw(area){
+  const c=base;c.save();c.setTransform(k,0,0,k,0,0);
+  if(area){area=[Math.floor(area[0]*k)/k,Math.floor(area[1]*k)/k,Math.ceil(area[2]*k)/k,Math.ceil(area[3]*k)/k];c.beginPath();c.rect(area[0],area[1],area[2]-area[0],area[3]-area[1]);c.clip()}
+  paperOn(c,paper);
   for(const pass of[0,1])for(const s of strokes)if((s.t==='img')===!pass&&!(hide&&hide.has(s))&&(!area||hits(box(s),area)))drawStroke(c,s);
   c.restore();c.setTransform(k,0,0,k,0,0);
 }
@@ -723,6 +738,33 @@ async function pack(b){
   return{format:'machberet',v:2,title:b.title,color:b.color,pages,images};
 }
 $('pdf').onclick=()=>give($('title').value,'.pdf',async()=>toPdf((await pack(book())).pages),'application/pdf');
+/* choose pages by their pictures and export them as one PDF */
+let chosen=new Set(),thumbRun=0;
+function markPages(){
+  $('thumbs').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',chosen.has(i)));
+  const n=chosen.size;$('sok').disabled=!n;$('sok').textContent=n===0?'ייצוא':n===1?'ייצוא דף אחד':`ייצוא ${n} דפים`;
+}
+$('pdfsome').onclick=async()=>{
+  closeMenu();deselect();if(!ready)return;if(!await flush())return toast('השמירה נכשלה');
+  const b=book(),run=++thumbRun;if(!b)return;chosen=new Set([pi]);
+  $('thumbs').innerHTML=b.pages.map((_,i)=>`<button aria-label="דף ${i+1}"><canvas width="240" height="339"></canvas>דף ${i+1}<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></button>`).join('');
+  markPages();$('some').showModal();$('thumbs').children[pi].scrollIntoView({block:'center'});
+  const cs=[...$('thumbs').querySelectorAll('canvas')];
+  for(let i=0;i<cs.length;i++){
+    let d;try{d=await get(b.pages[i]);if(d)await loadPics(d.strokes)}catch(e){continue}
+    if(run!==thumbRun)return;const c=cs[i].getContext('2d');c.setTransform(.24,0,0,.24,0,0);paperOn(c,d?d.paper:'lines');
+    if(d)for(const pass of[0,1])for(const s of d.strokes)if((s.t==='img')===!pass)drawStroke(c,s);
+  }
+};
+$('thumbs').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=[...$('thumbs').children].indexOf(b);if(!chosen.delete(i))chosen.add(i);markPages()};
+$('sall').onclick=()=>{chosen=new Set(book().pages.keys());markPages()};$('snone').onclick=()=>{chosen=new Set();markPages()};
+$('sno').onclick=()=>$('some').close();$('some').onclose=()=>thumbRun++;
+$('sok').onclick=()=>{
+  const b=book(),l=[...chosen].sort((x,y)=>x-y);if(!l.length)return;const parts=[];
+  for(const i of l){const q=parts[parts.length-1];if(q&&q[1]===i-1)q[1]=i;else parts.push([i,i])}
+  const name=`${$('title').value} - ${l.length===1?'דף':'דפים'} ${parts.map(([x,y])=>x===y?x+1:`${x+1}-${y+1}`).join(' ')}`;$('some').close();
+  give(name,'.pdf',async()=>toPdf((await pack({...b,pages:l.map(i=>b.pages[i])})).pages),'application/pdf');
+};
 $('pdf1').onclick=()=>give(`${$('title').value} - דף ${pi+1}`,'.pdf',()=>toPdf([{paper,strokes}]),'application/pdf');
 $('save').onclick=()=>give($('title').value,'.json',async()=>JSON.stringify(await pack(book())),'application/json');
 $('backup').onclick=()=>{
